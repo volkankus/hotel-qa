@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Otel Öz Değerlendirme Formu</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --blue: #003087;
+    --teal: #007a8a;
+    --light: #e8f4f8;
+    --pass-bg: #dcfce7; --pass-fg: #166534;
+    --fail-bg: #fee2e2; --fail-fg: #991b1b;
+    --na-bg: #f1f5f9;  --na-fg: #475569;
+    --border: #e2e8f0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f1f5f9; color: #1e293b; font-size: 14px; }
+
+  .header {
+    background: linear-gradient(135deg, var(--blue), var(--teal));
+    color: white; padding: 16px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .logo-icon { width: 38px; height: 38px; background: white; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; }
+  .header-text h1 { font-size: 16px; font-weight: 700; }
+  .header-text p  { font-size: 12px; opacity: 0.8; margin-top: 1px; }
+  .lang-toggle { display: flex; gap: 6px; }
+  .lang-btn {
+    background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.4);
+    color: white; padding: 5px 14px; border-radius: 20px;
+    cursor: pointer; font-size: 12px; font-weight: 700; transition: all 0.2s;
+  }
+  .lang-btn.active { background: white; color: var(--blue); border-color: white; }
+
+  .meta-panel {
+    background: white; margin: 16px;
+    border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    padding: 18px; display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 12px;
+  }
+  .meta-field label { display: block; font-size: 10px; font-weight: 700;
+    text-transform: uppercase; color: var(--blue); margin-bottom: 4px; letter-spacing: 0.5px; }
+  .meta-field input {
+    width: 100%; padding: 8px 10px; border: 2px solid var(--border);
+    border-radius: 7px; font-size: 13px; transition: border-color 0.2s;
+  }
+  .meta-field input:focus { outline: none; border-color: var(--teal); }
+
+  .score-banner {
+    background: white; margin: 0 16px 16px;
+    border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    padding: 14px 20px; display: flex; align-items: center;
+    gap: 20px; flex-wrap: wrap;
+  }
+  .score-pills { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }
+  .pill { border-radius: 20px; padding: 5px 14px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+  .pill-total { background: var(--light); color: var(--blue); }
+  .pill-pass  { background: var(--pass-bg); color: var(--pass-fg); }
+  .pill-fail  { background: var(--fail-bg); color: var(--fail-fg); }
+  .pill-na    { background: var(--na-bg);   color: var(--na-fg); }
+  .score-pct  { font-size: 26px; font-weight: 900; color: var(--blue); min-width: 70px; text-align: center; }
+  .action-btns { display: flex; gap: 8px; }
+  .btn { padding: 9px 18px; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; border: none; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
+  .btn-pdf  { background: var(--blue); color: white; }
+  .btn-pdf:hover  { background: #002070; }
+  .btn-mail { background: var(--teal); color: white; }
+  .btn-mail:hover { background: #005f6b; }
+  .btn-reset{ background: #f1f5f9; color: #475569; border: 2px solid var(--border); }
+  .btn-reset:hover{ background: #e2e8f0; }
+
+  .section { background: white; margin: 0 16px 12px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); overflow: hidden; }
+  .section-header { background: var(--blue); color: white; padding: 11px 18px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; }
+  .section-header h3 { font-size: 13px; font-weight: 700; }
+  .sec-score { font-size: 11px; background: rgba(255,255,255,0.2); padding: 2px 10px; border-radius: 10px; }
+  .chevron { font-size: 16px; transition: transform 0.2s; margin-left: 10px; }
+  .section.collapsed .chevron { transform: rotate(-90deg); }
+  .section.collapsed .section-body { display: none; }
+
+  .q-row {
+    display: flex; align-items: flex-start; gap: 0;
+    border-bottom: 1px solid #f1f5f9; transition: background 0.15s;
+  }
+  .q-row:hover { background: #fafbfd; }
+  .q-row:last-child { border-bottom: none; }
+  .q-row.is-fail { background: #fff8f8; }
+  .q-row.is-fail .q-text { color: #7f1d1d; }
+
+  .q-num { min-width: 34px; padding: 14px 0 12px 14px; font-size: 11px; font-weight: 700; color: #94a3b8; }
+  .q-text { flex: 1; padding: 13px 10px 12px 4px; font-size: 13px; line-height: 1.55; color: #334155; }
+  .q-ref  { font-size: 10px; color: #b0bec5; margin-top: 3px; }
+
+  .q-controls {
+    display: flex; align-items: center; gap: 7px;
+    padding: 10px 14px 10px 0; flex-shrink: 0;
+  }
+  .radio-btn {
+    display: flex; align-items: center; gap: 4px;
+    padding: 6px 13px; border-radius: 20px; cursor: pointer;
+    font-size: 12px; font-weight: 600; border: 2px solid transparent;
+    transition: all 0.15s; white-space: nowrap; user-select: none;
+  }
+  .radio-btn input { display: none; }
+  .rb-pass { border-color: #bbf7d0; color: #15803d; background: #f0fdf4; }
+  .rb-pass.selected { background: #16a34a; color: white; border-color: #16a34a; }
+  .rb-fail { border-color: #fecaca; color: #b91c1c; background: #fff5f5; }
+  .rb-fail.selected { background: #dc2626; color: white; border-color: #dc2626; }
+  .rb-na   { border-color: #e2e8f0; color: #64748b; background: #f8fafc; }
+  .rb-na.selected   { background: #94a3b8; color: white; border-color: #94a3b8; }
+
+  .q-comment {
+    width: 140px; padding: 6px 8px; border: 1.5px solid var(--border);
+    border-radius: 6px; font-size: 12px; resize: none; height: 38px;
+    font-family: inherit; transition: border-color 0.2s;
+  }
+  .q-comment:focus { outline: none; border-color: var(--teal); }
+
+  /* PHOTO AREA */
+  .photo-area { display: flex; flex-direction: column; gap: 5px; align-items: center; }
+  .photo-upload-btn {
+    display: flex; align-items: center; gap: 4px;
+    padding: 5px 10px; border-radius: 7px; cursor: pointer;
+    font-size: 11px; font-weight: 600; border: 1.5px dashed #94a3b8;
+    background: #f8fafc; color: #475569; transition: all 0.15s; white-space: nowrap;
+  }
+  .photo-upload-btn:hover { border-color: var(--teal); color: var(--teal); background: #f0fbfc; }
+  .photo-upload-btn input { display: none; }
+  .photo-thumbs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; max-width: 110px; }
+  .photo-thumb-wrap { position: relative; width: 48px; height: 48px; }
+  .photo-thumb {
+    width: 48px; height: 48px; object-fit: cover;
+    border-radius: 5px; border: 1.5px solid var(--border);
+    cursor: pointer; display: block;
+  }
+  .photo-thumb:hover { border-color: var(--teal); }
+  .photo-del {
+    position: absolute; top: -5px; right: -5px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #ef4444; color: white; font-size: 9px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; border: none; line-height: 1;
+  }
+  /* Lightbox */
+  .lightbox {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+    z-index: 9999; align-items: center; justify-content: center;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 90vw; max-height: 90vh; border-radius: 8px; box-shadow: 0 8px 40px rgba(0,0,0,0.5); }
+  .lightbox-close {
+    position: fixed; top: 16px; right: 20px; color: white;
+    font-size: 32px; cursor: pointer; font-weight: 700; line-height: 1;
+  }
+
+  footer { height: 36px; }
+
+  @media (max-width: 700px) {
+    .q-controls { flex-wrap: wrap; }
+    .q-comment { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo-icon">
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+        <rect width="32" height="32" rx="6" fill="#003087"/>
+        <path d="M5 10 L10 22 L16 13 L22 22 L27 10" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1 data-tr="Otel Öz Değerlendirme Formu" data-en="Hotel Self-Evaluation Form">Otel Öz Değerlendirme Formu</h1>
+      <p data-tr="EMEA Bölgesi · Kalite Güvence Denetimi" data-en="EMEA Region · Quality Assurance Audit">EMEA Bölgesi · Kalite Güvence Denetimi</p>
+    </div>
+  </div>
+  <div class="lang-toggle">
+    <button class="lang-btn active" onclick="setLang('tr')">TR</button>
+    <button class="lang-btn" onclick="setLang('en')">EN</button>
+  </div>
+</div>
+
+<div class="meta-panel">
+  <div class="meta-field"><label data-tr="Otel Adı" data-en="Hotel Name">Otel Adı</label><input type="text" id="hotelName" placeholder="Otel adını girin..."></div>
+  <div class="meta-field"><label data-tr="Denetçi / Yetkili" data-en="Inspector / Officer">Denetçi / Yetkili</label><input type="text" id="inspector" placeholder="Ad Soyad"></div>
+  <div class="meta-field"><label data-tr="Pozisyon" data-en="Position">Pozisyon</label><input type="text" id="position" placeholder="Genel Müdür..."></div>
+  <div class="meta-field"><label data-tr="Denetim Tarihi" data-en="Inspection Date">Denetim Tarihi</label><input type="date" id="inspDate"></div>
+  <div class="meta-field"><label data-tr="Saat" data-en="Time">Saat</label><input type="time" id="inspTime"></div>
+  <div class="meta-field"><label data-tr="Toplam Oda Sayısı" data-en="Total Rooms">Toplam Oda Sayısı</label><input type="number" id="roomCount" placeholder="örn. 150"></div>
+</div>
+
+<div class="score-banner">
+  <div style="font-weight:700;font-size:13px;color:var(--blue)" data-tr="Genel Skor" data-en="Overall Score">Genel Skor</div>
+  <div class="score-pills">
+    <span class="pill pill-total">📋 <span id="totalQ">0</span> <span data-tr="Soru" data-en="Questions">Soru</span></span>
+    <span class="pill pill-pass">✅ <span id="passQ">0</span> <span data-tr="Uyumlu" data-en="Compliant">Uyumlu</span></span>
+    <span class="pill pill-fail">❌ <span id="failQ">0</span> <span data-tr="Uyumsuz" data-en="Non-Compliant">Uyumsuz</span></span>
+    <span class="pill pill-na">➖ <span id="naQ">0</span> N/A</span>
+  </div>
+  <div class="score-pct" id="scorePct">—</div>
+  <div class="action-btns">
+    <button class="btn btn-pdf"   onclick="generatePDF()">📄 <span data-tr="PDF İndir" data-en="Download PDF">PDF İndir</span></button>
+    <button class="btn btn-mail"  onclick="sendMail()">📧 <span data-tr="E-posta" data-en="Email">E-posta</span></button>
+    <button class="btn btn-reset" onclick="resetForm()">🔄 <span data-tr="Sıfırla" data-en="Reset">Sıfırla</span></button>
+  </div>
+</div>
+
+<div id="formSections"></div>
+<footer></footer>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <span class="lightbox-close">✕</span>
+  <img id="lightboxImg" src="" alt="" onclick="event.stopPropagation()">
+</div>
+
+<script>
+const sections = [
+{ref:"A",tr:"Otel Girişi ve Dış Alan",en:"Hotel Arrival & Exterior",questions:[
+  {ref:"200.01.01",tr:"Birincil, ikincil ve giriş/yön tabelaları eksiksiz ve standartlara uygun yerleştirilmiştir.",en:"Primary, secondary and entrance/directional signs are complete and properly placed."},
+  {ref:"200.01.01",tr:"Çöp konteynerleri, yükleme rıhtımları, servis alanları ve trafolar yeşillik veya çitle kamuya kapalıdır.",en:"Dumpsters, loading docks, service areas and transformers are screened from public view by fencing or landscaping."},
+  {ref:"200.01.01",tr:"Dış depolama alanı çöp konteyner bölmesi yanında kalıcı yapıdadır; geçici veya kiralık konteyner bulunmamaktadır.",en:"Exterior storage is a permanent structure next to the dumpster enclosure; no temporary or rented containers are present."},
+  {ref:"200.01.01",tr:"Otoparkta engelli araç için ayrılmış ve işaretlenmiş park yeri mevcuttur.",en:"A dedicated and marked accessible parking space is available for guests with disabilities."},
+  {ref:"200.01.01",tr:"Kaldırımlar ve yürüyüş yolları park alanları ile girişler arasında mantıksal bağlantı sağlamaktadır.",en:"Sidewalks and walkways provide a logical connection between parking areas and entrances."},
+  {ref:"200.01.01",tr:"Tüm kaldırımlı alanların çevresinde beton bordür mevcuttur.",en:"Concrete curbing is provided around all paved areas."},
+  {ref:"200.01.01",tr:"Tüm peyzaj alanlarında mevsimlik bitki örtüsü ve yer kaplayan bitkiler bulunmaktadır.",en:"Seasonal foliage and ground cover is maintained in all landscaped areas."},
+  {ref:"200.03.02",tr:"Dış cephe malzemeleri dayanıklı, bakımı kolay ve iklim koşullarına karşı dirençlidir.",en:"Exterior materials are durable, maintainable and resistant to weather and climatic conditions."},
+  {ref:"200.03.02",tr:"Tüm giriş ve çıkış kapıları otomatik kapanır niteliktedir.",en:"All entry and exit doors are self-closing."},
+  {ref:"200.03.02",tr:"Döner kapı kullanılan yerlerde yanında sürgülü veya kanatlı kapı da bulunmaktadır.",en:"Where revolving doors are used, a swing door is also provided alongside."},
+  {ref:"200.03.02",tr:"Tüm ikincil girişlerde elektronik kapı kilidi mevcuttur.",en:"Electronic door locks are installed at all secondary entrances."},
+  {ref:"200.03.02",tr:"Tüm mülk girişlerine yakın konumda çöp kutuları bulunmaktadır.",en:"Waste receptacles are conveniently located adjacent to all property entrances."},
+  {ref:"200.03.02",tr:"Dış aydınlatma kaynakları koordineli renk sıcaklığı ve özelliklerine sahiptir; fotoelektrik cihazlarla kontrol edilmektedir.",en:"External lighting has coordinated color temperature and is controlled by adjustable photo-electric devices."},
+  {ref:"200.03.02",tr:"Dış mekânda HVAC veya PTAC ünitesi bulunmamaktadır.",en:"No exterior HVAC or PTAC units are present (these are prohibited)."},
+  {ref:"200.03.02",tr:"Giriş örtüsü en az iki araç kapasiteli olup bypass şeridi ve otobüs yükseklik uyarı tabelası mevcuttur.",en:"The entrance covering accommodates at least two cars; a bypass lane and clearance sign are provided."},
+  {ref:"200.03.02",tr:"Çatı ekipmanları mimari perdeyle gizlenmiştir; güvenli yürüyüş yüzeyi ve korkuluklar mevcuttur.",en:"Roof-mounted equipment is architecturally screened; safe walking surfaces and guardrails are in place."}
+]},
+{ref:"B",tr:"Lobi ve Resepsiyon",en:"Lobby & Front Desk",questions:[
+  {ref:"300.01.03",tr:"Resepsiyon sanal kiosk varlığından bağımsız olarak günde 24 saat personel tarafından karşılanmaktadır.",en:"The front desk is staffed 24 hours a day regardless of virtual kiosk availability."},
+  {ref:"300.01.04",tr:"Wyndham Rewards program materyalleri ve güncel tanıtım materyalleri görünür konumdadır.",en:"Wyndham Rewards program materials and current promotional materials are visibly displayed."},
+  {ref:"300.01.04",tr:"Dijital tabela veya çerçeveler, markalı anahtar kart kılıfları ve anahtarlar mevcuttur.",en:"Digital signage or frames, branded key card holders and keys are available."},
+  {ref:"300.01.05",tr:"Resepsiyonda banyo ürünleri, havlu, yastık, battaniye, bardak ve oda kahve malzemeleri stoklanmıştır.",en:"Front Desk is stocked with bathroom amenities, towels, pillows, blankets, cups and coffee supplies."},
+  {ref:"300.01.05",tr:"Yazışma malzemeleri, yerel cazibe merkezi yönlendirmeleri, acil prosedürler ve ilk yardım kiti mevcuttur.",en:"Writing materials, directions to local attractions, emergency procedures and a first aid kit are available."},
+  {ref:"300.01.05",tr:"Sundry dükkanında sunulmuyorsa; jilet, tıraş köpüğü, diş macunu/fırçası, tarak, deodorant, dikiş seti ve temel kişisel bakım ürünleri ücretsiz sunulmaktadır.",en:"If not in Sundry shop, free basic personal care items (razor, shave cream, toothbrush/paste, comb, deodorant, sewing kit) are provided."},
+  {ref:"300.01.07",tr:"Misafir posta ve paketleri teslim tarihi ve saati ile damgalanmakta, 10 günden fazla tutulmamakta, yalnızca adresine teslim edilmektedir.",en:"Guest mail and packages are stamped with date and time of receipt, held no longer than 10 days and given only to the addressee."},
+  {ref:"300.01.01",tr:"Havalimanı isimli otellerde servis/transfer hizmeti yayımlanan saatte, üniformalı ve bakımlı personel tarafından sağlanmaktadır.",en:"Van/Shuttle service at airport hotels is provided on time by a properly uniformed and well-groomed associate."},
+  {ref:"300.01.10",tr:"'Sigara İçilmez' tabelası görünür konumdadır; bahşişi teşvik eden herhangi bir ilan bulunmamaktadır.",en:"'No Smoking' sign is visibly displayed; no signage encouraging tipping is present."},
+  {ref:"300.01.08",tr:"Bagaj hizmeti 7/24 sunulmaktadır; 400'den fazla odalı otellerde özel bagaj görevlisi mevcuttur.",en:"Bell service is available 24/7; hotels over 400 rooms have a dedicated bell attendant."},
+  {ref:"300.01.08",tr:"Her 100 oda için en az 3 bagaj arabası bulunmakta; ilave her 100 oda için 1 ek araba temin edilmektedir.",en:"At least 3 luggage carts per 100 rooms are available, plus 1 additional cart per subsequent 100 rooms."},
+  {ref:"300.01.13",tr:"Telefon hizmetleri 24 saat aktiftir ve tüm aramalar en fazla 3 çalışta yanıtlanmaktadır.",en:"Telephone services are maintained 24 hours and all calls are answered within 3 rings."},
+  {ref:"300.01.13",tr:"Aktarım öncesinde personel arayanın adını almakta ve misafirin görüşmek isteyip istemediğini teyit etmektedir.",en:"Before transferring, associates obtain the caller's name and confirm whether the guest wishes to take the call."},
+  {ref:"300.01.13",tr:"Yangın, polis, hastane ve ambulans acil numaralarını içeren liste görünür bir yerde mevcuttur.",en:"A visible list of emergency numbers for fire, police, hospital and ambulance is posted."},
+  {ref:"300.01.14",tr:"Uyandırma servisi talep edilen saatten en geç 5 dakika içinde gerçekleştirilmektedir.",en:"Wake-up calls are delivered within 5 minutes of the requested time."},
+  {ref:"300.01.02",tr:"En az 1 bebek karyolası uygun nevresim takımıyla birlikte ücretsiz olarak sunulmaktadır.",en:"A minimum of 1 crib with appropriate bedding is available at no charge."},
+  {ref:"300.01.19",tr:"50 odada 1 adet yedek yatak sunulmakta ve uygun yatak takımıyla temin edilmektedir.",en:"Rollaway beds are available at 1 per 50 rooms and supplied with appropriate bedding."},
+  {ref:"300.01.23",tr:"VIP misafirler ve süitler için gece servisi (turndown) sunulmaktadır.",en:"Turndown service is provided for VIP guests and suites as a minimum."},
+  {ref:"300.01.09",tr:"Hafta içi iş günlerinde aynı gün çamaşır ve kuru temizleme hizmeti mevcuttur.",en:"Same-day laundry and dry-cleaning service is available during the business week."},
+  {ref:"300.01.17",tr:"Konsiyerj hizmetleri 7/24 erişilebilir durumdadır.",en:"Concierge services are accessible 24/7."},
+  {ref:"300.01.18",tr:"Şehir merkezi ve 400'den fazla odalı otellerde personelli Konsiyerj Masası günde en az 8 saat hizmet vermektedir.",en:"City center hotels and hotels over 400 rooms have a staffed Concierge Desk for at least 8 hours per day."},
+  {ref:"300.02.01",tr:"Bagaj deposu elektronik kilitli kapıya, entegre raflara ve askılıklara, bagaj etiket sistemine sahiptir.",en:"Luggage storage has an electronic locking door, shelving and hanging devices, and a luggage claim tag system."},
+  {ref:"300.02.07",tr:"Lobi sıcaklığı konforlu seviyede tutulmakta, hava temiz ve iyi havalandırılmıştır.",en:"Lobby temperature is maintained at a comfortable level; air is clean and well-ventilated."},
+  {ref:"300.02.07",tr:"Fon müziği veya televizyon uygun ses seviyesinde çalmakta; onaylı sağlayıcıdan yayın yapılmakta, yerel radyo kullanılmamaktadır.",en:"Background music or TV is at an appropriate level; an approved provider is used, no local radio stations."},
+  {ref:"300.02.07",tr:"TV mevcutsa ekran boyutu en az 50'' dir ve yayın lisansına sahiptir.",en:"If a TV is present, the screen is at least 50'' and the broadcast is properly licensed."},
+  {ref:"300.02.09",tr:"Lobi girişinde kaymaz yüzeyli ve lastik tabanlı kapı paspası bulunmaktadır.",en:"A non-slip floor mat with rubber backing is present inside the lobby entrance."},
+  {ref:"300.02.10",tr:"Lobi mobilyaları misafir trafiğini kolaylaştıracak şekilde düzenlenmiştir.",en:"Lobby furnishings are arranged to allow guests easy access to all public areas."},
+  {ref:"300.02.12",tr:"Lobi aydınlatması enerji verimlidir; açıkta floresan ampul, kırık armatür veya yanık ampul bulunmamaktadır.",en:"Lobby lighting is energy-efficient; no exposed fluorescent bulbs, broken fixtures or burned-out bulbs are present."},
+  {ref:"300.03.07",tr:"Check-in en geç 15:00'de tamamlanmakta; isim, oda tipi, tarih, WR numarası ve ödeme onaylanmaktadır.",en:"Check-in is completed no later than 15:00; name, room type, dates, WR number and payment are confirmed."},
+  {ref:"300.03.16",tr:"Check-out en erken 11:00'de yapılmakta; hesap misafire gösterilmekte ve e-fatura sağlanmaktadır.",en:"Check-out is no earlier than 11:00; charges are reviewed with the guest and an e-folio is provided."},
+  {ref:"300.03.12",tr:"Misafirler nakit, onaylı kredi/banka/sanal kart, voucher veya ön onaylı doğrudan faturalandırma ile ödeme yapabilmektedir.",en:"Guests can pay via cash, approved credit/debit/virtual cards, vouchers or pre-approved direct billing."}
+]},
+{ref:"C",tr:"Toplantı ve İş Merkezi",en:"Meeting & Business Centre",questions:[
+  {ref:"500.01.01",tr:"İş merkezi lobi alanına entegre edilmiştir ve 7/24 erişilebilir durumdadır.",en:"Business services are integrated into the lobby area and available 24 hours a day."},
+  {ref:"500.01.01",tr:"Ücretsiz internet erişimi, yazdırma ve fotokopi hizmetleri sunulmaktadır.",en:"Complimentary internet access, printing and copy services are provided."},
+  {ref:"500.01.02",tr:"En az 1 bilgisayar veya tablet mevcuttur (200–500 oda için 2 adet); kısıtlı içerik yönetim yazılımı yüklüdür.",en:"At least 1 computer or tablet is available (2 for 200–500 rooms); software manages restricted content."},
+  {ref:"500.02.01",tr:"En az 1 toplantı odası mevcuttur; bilgiler resepsiyonda, satış ofisinde ve GM ofisinde sunulmaktadır.",en:"At least 1 meeting room is available; information is provided at the front desk, sales and GM office."},
+  {ref:"500.02.02",tr:"Toplantı odasında en az 55'' TV/ekran, HVAC, 'Toplantı Devam Ediyor' ve 'Sigara İçilmez' tabelaları bulunmaktadır.",en:"Meeting room has a minimum 55'' TV/screen, HVAC, 'Meeting in Progress' and 'No Smoking' signage."},
+  {ref:"500.02.03",tr:"Banket masaları, kumaş kaplı istiflenir sandalyeler ve tam karartma perde mevcuttur.",en:"Banquet tables, fabric stackable chairs and 100% blackout window treatments are available."},
+  {ref:"500.02.07",tr:"Flipchart, projeksiyon perdesi (8x8''), LCD projektör, beyaz tahta, uzatma kablosu, priz çoklayıcı ve işaret kalemi mevcuttur.",en:"Flipchart, projection screen (8x8''), LCD projector, whiteboard, extension cords, power strip and laser pointer are available."},
+  {ref:"500.02.07",tr:"Yüksek hızlı internet ve kahve molası servisi sağlanmaktadır.",en:"High-speed internet and coffee break service are provided."}
+]},
+{ref:"D",tr:"Otel Tesisleri",en:"Hotel Facilities",questions:[
+  {ref:"400.02.01",tr:"Koridorlar iklimlendirmeli olup her giriş noktasında yönlendirme ve acil çıkış tabelaları mevcuttur.",en:"Corridors are climate-controlled with directional and emergency signage at each entry point."},
+  {ref:"400.02.02",tr:"Buz makinesi ve otomat konumları tabelalarla belirtilmiştir.",en:"Ice machine and vending machine locations are identified with appropriate signage."},
+  {ref:"400.02.03",tr:"Merdiven çıkış kapıları her zaman açılabilir durumda ve panik donanımına sahiptir; merdiven altında depolama yapılmamaktadır.",en:"Exit doors to stairs are always operable with panic hardware; no storage under stairs or in stairwells."},
+  {ref:"400.02.03",tr:"Kat numarası göstergeleri ve yön tabelaları eksiksiz ve görünür konumdadır.",en:"Floor number indicators and directional signs are complete and clearly visible."},
+  {ref:"400.02.04",tr:"İki veya daha fazla katlı binalarda asansör mevcuttur; 150 oda için en az 2 misafir asansörü sağlanmıştır.",en:"Elevators are provided in buildings with 2 or more floors; at least 2 guest elevators per 150 rooms."},
+  {ref:"400.02.04",tr:"Her ilave 150 oda için 1 ek asansör bulunmakta; asansör tabelaları grafik içermektedir.",en:"One additional elevator is provided per additional 150 rooms; elevator signage includes graphics."},
+  {ref:"400.03.01",tr:"Fitness odası günde 24 saat, haftanın 7 günü açıktır; kart erişimli ve profesyonel tabelaya sahiptir.",en:"The fitness room is open 24/7 with key card access and professionally produced signage."},
+  {ref:"400.03.02",tr:"Fitness odası en az 50 m² dir ve ticari kalitede ekipman içermektedir.",en:"The fitness room is at least 50 m² and contains commercial-grade equipment."},
+  {ref:"400.03.03",tr:"En az 5 kardio cihazı mevcuttur: tam vücut eliptik, yatay bisiklet ve koşu bandı dahil.",en:"At least 5 cardio machines are present, including a full-body elliptical, recumbent cycle and treadmill."},
+  {ref:"400.03.04",tr:"3 farklı boyutta denge topu, 2 egzersiz matı, 2 egzersiz sehpası ve 2,5–25 kg serbest ağırlık seti mevcuttur.",en:"3 stability balls of different sizes, 2 exercise mats, 2 exercise benches and free weights (2.5–25 kg) are available."},
+  {ref:"400.03.04",tr:"Fitness odasında 55'' TV, duvar saati, nezaket telefonu, havlu, çöp kutusu, dezenfektan mendil/sprey ve su mevcuttur.",en:"Fitness room has a 55'' TV, wall clock, courtesy phone, towels, trash bin, sanitary wipes/spray and water."},
+  {ref:"400.03.06",tr:"Havuz en az 15m x 7m boyutunda olup derinlik belirtilmiştir; giriş kapısı kilitli veya otomatik kilitlidir.",en:"Pool is minimum 15m x 7m; depth is indicated and the entry door is locked or automatically locks."},
+  {ref:"400.03.07",tr:"Havuz kuralları yerel dilde ve İngilizce olarak görünür biçimde asılıdır.",en:"Pool rules are displayed in both the local language and English."},
+  {ref:"400.03.08",tr:"En az 2 ip ile donatılmış can simidi, 1 kancalı sopa, sualtı aydınlatması, duvar saati ve kullanılmış havlu kabı mevcuttur.",en:"Min 2 life rings with rope, 1 shepherd's crook, underwater lighting, wall clock and used towel receptacle are present."},
+  {ref:"400.03.08",tr:"Resepsiyona doğrudan bağlı nezaket telefonu havuz alanında mevcuttur.",en:"A courtesy telephone with direct dial to the front desk is available at the pool area."},
+  {ref:"400.03.08",tr:"Havuz mobilyası sandalye, masa, şemsiye ve şezlong kombinasyonunu içermektedir.",en:"Pool furniture includes a combination of chairs, tables, umbrellas and chaise loungers."},
+  {ref:"400.04.01",tr:"Otomat makineleri opsiyoneldir; mevcutsa en az 1 içecek ve 1 atıştırmalık makinesi bulunmaktadır.",en:"Vending machines are optional; if present, at least 1 soft drink and 1 snack machine are available."},
+  {ref:"400.04.01",tr:"Otomatlarda son kullanma tarihi geçmiş ürün bulunmamakta; yerel para birimi kabul edilmektedir.",en:"No expired items are in vending machines; local currency coins and bills are accepted."},
+  {ref:"400.04.03",tr:"Buz makinesi mevcutsa self-servis, ücretsiz ve zemin drenajlıdır.",en:"If an ice machine is present, it is self-service, free of charge and has a floor drain."},
+  {ref:"400.02.05",tr:"Ayrı kadın ve erkek tuvaletleri ile engelli erişimine uygun tuvalet mevcuttur.",en:"Separate female and male restrooms and an accessible restroom are provided."},
+  {ref:"400.02.06",tr:"Kadın tuvalet bölmelerinde hijyen torbası, en az 2 rulo tuvalet kağıdı ve bebek bakım pedi mevcuttur.",en:"Ladies' stalls have sanitary napkin disposal, at least 2 toilet tissue rolls and a diaper changing station."},
+  {ref:"400.02.06",tr:"Her 2 kadın veya 4 erkek lavabosunda sabunluk ve kağıt havlu dispenseri veya el kurutma cihazı mevcuttur.",en:"Soap dispenser and paper towel dispenser or hand dryer are provided per every 2 female or 4 male sinks."}
+]},
+{ref:"E",tr:"Yiyecek & İçecek – Kahvaltı",en:"Food & Beverage – Breakfast",questions:[
+  {ref:"600.01.01",tr:"Kahvaltı her gün en az 3 saat, 06:00–10:00 saatleri arasında sunulmaktadır.",en:"Breakfast is served daily for a minimum of 3 hours between 06:00–10:00."},
+  {ref:"600.01.01",tr:"Alakart servis büfenin tamamlayıcısı olarak sunulmaktadır.",en:"À la carte service is provided to complement the breakfast buffet."},
+  {ref:"600.01.05",tr:"En az 2 ekmek çeşidi (beyaz ve esmer dilimli) ve en az 6 çeşit hamur işi mevcuttur.",en:"At least 2 bread types (white and brown sliced) and at least 6 types of pastries are available."},
+  {ref:"600.01.05",tr:"Et ve balık dahil en az 6 çeşit soğuk mezze sunulmaktadır.",en:"At least 6 cold cuts including meat and fish are presented."},
+  {ref:"600.01.05",tr:"En az 5 yoğurt çeşidi mevcuttur; biri sade, biri bitkisel sütlü olmalıdır.",en:"At least 5 yogurt types are available; one must be plain and one non-dairy."},
+  {ref:"600.01.05",tr:"Marul ve domates dahil en az 3 salata çeşidi sunulmaktadır.",en:"At least 3 salad items including lettuce and tomatoes are offered."},
+  {ref:"600.01.05",tr:"Sağlıklı ve çocuk seçeneği dahil en az 4 çeşit mısır gevreği mevcuttur.",en:"At least 4 cereal types are available, including healthy and children's options."},
+  {ref:"600.01.05",tr:"En az 4 çeşit bütün meyve içeren meyve sepeti ve 4 çeşit dilimlenmiş meyve sunulmaktadır.",en:"A fruit basket with at least 4 whole fruit types and a selection of 4 cut fruits are provided."},
+  {ref:"600.01.05",tr:"Kama peynir ve sert peynir dahil en az 4 çeşit peynir bulunmaktadır.",en:"At least 4 cheese types including wedge-type portion and hard cheese are available."},
+  {ref:"600.01.05",tr:"Sıcak yiyeceklerde uluslararası oran en az %30'dur; uluslararası ve yerel seçenekler dengelidir.",en:"International hot items are at least 30%; international and local options are balanced."},
+  {ref:"600.01.05",tr:"Sipariş üzerine en az 2 çeşit yumurta pişirme seçeneği, scrambled yumurta, pastırma ve sosis sunulmaktadır.",en:"At least 2 egg types cooked to order, scrambled eggs, bacon and sausage are served."},
+  {ref:"600.01.05",tr:"En az 4 çeşit reçel, tam yağlı ve az yağlı tereyağı seçeneği mevcuttur.",en:"At least 4 jam types and both full-fat and low-fat butter options are available."},
+  {ref:"600.01.05",tr:"Kahverengi kristal şeker, granüle beyaz şeker, tanınmış şeker ikamesi, bal ve kuru meyve condiment olarak sunulmaktadır.",en:"Condiments include brown sugar crystals, white sugar, recognized sugar substitute, honey and dried fruits."},
+  {ref:"600.01.05",tr:"Taze demlenmiş kahve, dekaf, cappuccino/espresso ve en az 6 çeşit çay mevcuttur.",en:"Fresh-brewed coffee, decaf, cappuccino/espresso and at least 6 types of tea are available."},
+  {ref:"600.01.05",tr:"Portakal suyu dahil en az 4 meyve suyu, taze sıkılmış meyve suyu, yağsız süt ve bitkisel süt sunulmaktadır.",en:"At least 4 juices including orange juice, freshly squeezed juice, skimmed milk and plant milk are offered."},
+  {ref:"600.01.05",tr:"Maden suyu ve sade su mevcuttur; Avrasya'da masada şişelenmiş su sunulmaktadır.",en:"Still and sparkling water are available; bottled water is on the table in Eurasia."},
+  {ref:"600.01.06",tr:"Plastik çatal-bıçak ve servis kaplarında plastik malzeme kullanılmamaktadır.",en:"Plastic utensils on vessels are not permitted."}
+]},
+{ref:"F",tr:"Bar / Lounge",en:"Bar / Lounge",questions:[
+  {ref:"600.04.01",tr:"Bar/Lounge her gün en az 16:00–23:00 saatleri arasında açık olup yiyecek seçeneği mevcuttur.",en:"Bar/Lounge is open daily at least between 16:00–23:00 and a food selection is available."},
+  {ref:"600.04.02",tr:"Sabit bar tezgahı ile her 50 koltuk için 1 garson istasyonu mevcuttur.",en:"A fixed bar counter with a foot rail and one waiter station per 50 seats is provided."},
+  {ref:"600.04.02",tr:"Piyasa koşullarına bağlı olarak minimum 20 oturma yeri sağlanmaktadır.",en:"A minimum of 20 seats are provided, subject to market conditions and hotel size."},
+  {ref:"600.04.02",tr:"Hem alçak hem yüksek oturma seçeneği ile bar tabureleri mevcuttur.",en:"Both low and high seating options including bar stools are available."},
+  {ref:"600.04.03",tr:"Plastik pipet, kürdan ve karıştırıcı kullanılmamaktadır.",en:"Plastic straws, picks and stirrers are not used."},
+  {ref:"600.04.05",tr:"Uluslararası tanınmış marka bira, şarap ve alkollü içkiler sunulmaktadır.",en:"Internationally recognized beer, wine and spirits are available."},
+  {ref:"600.04.05",tr:"Profesyonel kayıtlı fon müziği çalınmaktadır; yerel radyo yayını kullanılmamaktadır.",en:"Professionally recorded background music is played; local radio stations are not used."}
+]},
+{ref:"G",tr:"Restoran",en:"Restaurant",questions:[
+  {ref:"600.05.01",tr:"Kahvaltı en az 3 saat (06:00–11:00), öğle yemeği 12:00–14:00 ve akşam yemeği 17:30–22:00 sunulmaktadır.",en:"Breakfast is served min 3h (06:00–11:00), lunch 12:00–14:00 and dinner 17:30–22:00."},
+  {ref:"600.05.02",tr:"Yumuşak fon müziği çalmakta; yerel radyo istasyonu yayını kullanılmamaktadır.",en:"Soft background music is played; local radio station broadcasts are not used."},
+  {ref:"600.05.03",tr:"Menüler profesyonel baskılı, el yazısı değişiklik içermeyen, İngilizce ve yerel dildedir.",en:"Menus are professionally produced, free of handwritten changes, in English and the local language."},
+  {ref:"600.05.03",tr:"Menüler yemek tanımı, malzeme, kalite, köken ve porsiyon bilgilerini eksiksiz içermektedir.",en:"Menus precisely define food items, ingredients, quality, origin and portion sizes."},
+  {ref:"600.05.04",tr:"Çocuk porsiyonları ve çocuk menüsü fiyatlandırması mevcuttur.",en:"Children's portions and menu pricing are available."},
+  {ref:"600.05.06",tr:"Keten peçete ile masa örtüsü veya amerikan servis ve paslanmaz çelik çatal-bıçak takımı kullanılmaktadır.",en:"Linen napkins with tablecloths or placemats and stainless steel flatware are used."}
+]},
+{ref:"H",tr:"Oda Servisi",en:"Room Service",questions:[
+  {ref:"600.06.01",tr:"Oda servisi haftanın 7 günü, günün 24 saati sunulmaktadır.",en:"Room service is available 24 hours a day, 7 days a week."},
+  {ref:"600.06.01",tr:"Ahşap karıştırıcılar ve çevre dostu pipetler kullanılmaktadır.",en:"Wood stir sticks and eco-friendly straws are used."},
+  {ref:"600.06.01",tr:"Yüksek kaliteli oda servisi menüsü ve ürünleri sunulmaktadır; 12 yaş altı çocuk menüsü mevcuttur.",en:"High-quality room service menus and items are offered; a children's menu for under 12 is available."},
+  {ref:"600.06.02",tr:"Kahvaltı menüsü Tam Amerikan, Kontinental ve sıcak/soğuk içecek dahil alakart seçenekleri kapsamaktadır.",en:"Breakfast menu covers Full American, Continental and à la carte items with hot and cold beverages."},
+  {ref:"600.06.02",tr:"Öğle/akşam kombine menüsü; salata, çorba, başlangıç, ana yemek, ekmek, tatlı, atıştırmalık, şarap ve alkollü içecek içermektedir.",en:"Combined lunch/dinner menu includes salads, soups, appetizers, main courses, rolls, desserts, snacks, wine and spirits."},
+  {ref:"600.06.02",tr:"22:30–06:30 arası sınırlı gece menüsü sunulmaktadır: atıştırmalık, sandviç, içecek ve tatlı içermektedir.",en:"A limited late-night menu is available 22:30–06:30, including snacks, sandwiches, beverages and desserts."}
+]},
+{ref:"I",tr:"Misafir Odası",en:"Guest Room",questions:[
+  {ref:"700.02.05",tr:"Banyo havlusu 100x150 cm, 500 GSM ve %100 pamuktur; tek yataklı odada 2, çift yataklı odada 3 adet mevcuttur.",en:"Bath towels are 100x150 cm, 500 GSM, 100% cotton; 2 per single-bedded room and 3 per double-bedded room."},
+  {ref:"700.02.05",tr:"El havlusu ve yüz bezi oda başına 2'şer adettir; banyo paspası 54x92 cm, 900 GSM, duş/küvet başına 1 adettir.",en:"Hand towels and face cloths are 2 per room; bathmat is 54x92 cm, 900 GSM, 1 per bathtub/shower area."},
+  {ref:"700.02.06",tr:"En az 1600 W güçlü saç kurutma makinesi odada veya duvara monte olarak mevcuttur.",en:"A hairdryer with at least 1600W is available in the room or wall-mounted."},
+  {ref:"700.02.06",tr:"2 katlı yüz mendili, 2 rulo tuvalet kağıdı (üstten ve katlı biçimde) ve 1 yedek rulo mevcuttur.",en:"2-ply facial tissues, 2 toilet tissue rolls folded to a point from the top, and 1 spare roll are provided."},
+  {ref:"700.02.06",tr:"Kaymaz banyo/duş yüzeyi veya kaymaz paspas housekeeping'den talep üzerine temin edilebilmektedir.",en:"A non-slip bathtub/shower surface or non-slip mat is available upon request from housekeeping."},
+  {ref:"700.02.06",tr:"Metal pedal çöp kutusu ve altlıklı 2 içme bardağı mevcuttur.",en:"A metal pedal waste basket and 2 drinking glasses with coasters are provided."},
+  {ref:"700.02.06",tr:"Marka onaylı vücut şampuanı, şampuan, sıvı sabun, saç kremi ve vücut losyonu sağlanmaktadır.",en:"Brand approved bodywash, shampoo, liquid soap, conditioner and body lotion are provided."},
+  {ref:"700.03.02",tr:"En az 3 çarşaf takımı mevcuttur; çarşaflar ve yastık kılıfları beyaz, minimum 250 iplik ve %60 pamuk–%40 polyesterdir.",en:"At least 3 linen pars are available; sheets and pillowcases are white, min 250 thread count, 60% cotton–40% polyester."},
+  {ref:"700.03.04",tr:"Çift yatakta min. 4, tek yatakta 2 standart yastık mevcuttur; her yatakta yumuşak ve sert olmak üzere 2 yastık seçeneği sunulmaktadır.",en:"Min 4 pillows per double bed and 2 per single bed; 2 pillow options (soft and firm) are provided on each bed."},
+  {ref:"700.03.06",tr:"Quilted mikrofiber şilte pedi bulunmaktadır; şilte ve yatak tabanı 10 yıldan eski değildir ve üretim tarihi etiketi mevcuttur.",en:"A quilted microfiber mattress pad is present; mattresses and foundations are not older than 10 years with an intact date label."},
+  {ref:"700.05.01",tr:"Dolap içinde buharlı ütü ve ütü masası (tutucuyla), en az 10 ahşap askı (5'inde etek klibi) bulunmaktadır.",en:"The closet contains a steam iron and ironing board on a holder and at least 10 wooden hangers (5 with skirt clips)."},
+  {ref:"700.05.04",tr:"2 çamaşır/vale çantası ve etiketi mevcuttur; süitlerde 2 logolu bornoz ve 2 çift logolu terlik bulunmaktadır.",en:"2 guest laundry/valet bags with tickets are provided; suites have 2 logoed robes and 2 pairs of logoed slippers."},
+  {ref:"700.04.11",tr:"Odada kasa mevcuttur.",en:"An in-room safe is provided."},
+  {ref:"700.05.05",tr:"Televizyon en az 50'' dir; minimum 2 yerel haber, 2 uluslararası haber, 2 spor ve 2 film kanalı yayınlanmaktadır.",en:"The television is at least 50''; min 2 local news, 2 international news, 2 sport and 2 movie channels are broadcast."},
+  {ref:"700.05.05",tr:"Yetişkin içeriğine erişim engellenmiştir; TV kanal listesi ile gerçek yayın birbiriyle örtüşmektedir.",en:"Access to adult programming is blocked; the TV channel listing matches the actual programming."},
+  {ref:"700.06.02",tr:"HVAC sistemi enerji tasarrufu kontrolüne (oda kartı veya sensör) bağlıdır.",en:"The HVAC system is connected to an energy savings control (room card or occupancy sensor)."},
+  {ref:"700.07.01",tr:"Misafir konaklama tepsisinde su ısıtıcı veya kahve makinesi, 2 kupa, 2 karıştırıcı/kaşık, 4 çay, 4 kahve, 4 dekaf, şeker, tatlandırıcı ve kreamer bulunmaktadır.",en:"The hospitality tray contains a kettle or coffee maker, 2 mugs, 2 stirrers/spoons, 4 tea bags, 4 coffee, 4 decafs, sugar, sweetener and creamer."},
+  {ref:"700.07.01",tr:"1 duman dedektörü ve grafikli 1 geri dönüşüm kutusu mevcuttur; sigara odalarında 2 kül tablası bulunmaktadır.",en:"1 smoke detector and 1 recycling bin with graphics are present; 2 ashtrays are in smoking rooms."},
+  {ref:"700.07.01",tr:"Minimum 500 ml'lik 2 adet ücretsiz su şişesi sağlanmaktadır.",en:"2 complimentary water bottles of at least 500 ml each are provided."},
+  {ref:"700.07.02",tr:"'Rahatsız Etmeyin' tabelası (elektronik kabul edilir), not defteri ve logolu kalem/kurşun kalem mevcuttur.",en:"'Do Not Disturb' sign (electronic acceptable), message pad and logoed pen/pencil are available."},
+  {ref:"700.07.02",tr:"Misafir rehberi, çarşaf yeniden kullanım kartı, Wi-Fi talimat kartı ve oda servisi menüsü odada bulunmaktadır.",en:"Guest directory, linen re-use card, Wi-Fi instruction card and room service menu are present in the room."},
+  {ref:"700.07.04",tr:"Minibar en az 40 L cam kapılı ve kilitlidir; min. 2 meyve suyu, 6 içecek (2'si light), 2 bira, 2 maden suyu, 2 soda, tatlı ve tuzlu atıştırmalık, kırmızı, beyaz ve köpüklü şarap içermektedir.",en:"Minibar is at least 40L with a glass door and lock; contains min 2 juices, 6 drinks (2 light), 2 beers, 2 still/2 sparkling water, sweet and savory snacks, red, white and sparkling wine."}
+]},
+{ref:"J",tr:"İdari Politikalar",en:"Administrative Policies",questions:[
+  {ref:"Admin",tr:"GM Sertifikasyonu tamamlanmıştır.",en:"GM Certification has been completed."},
+  {ref:"Admin",tr:"Wyndham Rewards ve Count on Us eğitimleri tamamlanmıştır.",en:"Wyndham Rewards and Count on Us trainings have been completed."},
+  {ref:"Admin",tr:"İnsan ticaretini önleme ve farkındalık eğitimi tamamlanmıştır.",en:"Human trafficking prevention and awareness training has been completed."},
+  {ref:"Admin",tr:"Wyndham Green Seviye 1 sertifikası alınmıştır.",en:"Wyndham Green Level 1 certification has been obtained."},
+  {ref:"Admin",tr:"Kayıp-Buluntu prosedürü uygulanmaktadır; eşyalar 90 gün saklanmaktadır.",en:"A Lost and Found procedure is in place; items are kept for 90 days."},
+  {ref:"Admin",tr:"Personel kamuya açık alanlarda özel elektronik cihaz kullanmamaktadır.",en:"Associates do not use private electronic devices in public areas."},
+  {ref:"Admin",tr:"Tüm personel marka onaylı üniforma ve logolu isim kartı takmaktadır; GM profesyonel iş kıyafeti giymektedir.",en:"All staff wear brand approved uniforms and name badges with logo; the GM is in professional business attire."},
+  {ref:"Admin",tr:"Odaların %75'i ve tüm kamuya açık alanlar sigara içilmez olarak belirlenmiştir.",en:"75% of rooms and 100% of public areas are designated as non-smoking."},
+  {ref:"Admin",tr:"Minimum internet bant genişliği 100 Mbps veya oda başına 3 Mbps (hangisi büyükse) sağlanmaktadır.",en:"Minimum internet bandwidth of 100 Mbps or 3 Mbps per guestroom (whichever is greater) is provided."},
+  {ref:"Admin",tr:"Marka onaylı temizlik ürünleri kullanılmaktadır.",en:"Brand approved cleaning products are used."}
+]}
+];
+
+let lang = 'tr';
+let state = {};
+function getKey(r,i){ return r+'_'+i; }
+function getState(r,i){ const k=getKey(r,i); if(!state[k])state[k]={val:null,comment:'',photos:[]}; return state[k]; }
+const L={
+  pass:{tr:'✅ Uyumlu',en:'✅ Pass'},
+  fail:{tr:'❌ Uyumsuz',en:'❌ Fail'},
+  na:{tr:'➖ Geçersiz',en:'➖ N/A'},
+  comment:{tr:'Yorum ekleyin...',en:'Add a comment...'},
+  photo:{tr:'📷 Fotoğraf',en:'📷 Photo'},
+  section:{tr:'Bölüm',en:'Section'},
+  reset:{tr:'Tüm form sıfırlansın mı?',en:'Reset all form data?'}
+};
+function lbl(k){ return L[k][lang]; }
+
+function openLightbox(src){
+  document.getElementById('lightboxImg').src=src;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLightbox(){
+  document.getElementById('lightbox').classList.remove('open');
+  document.getElementById('lightboxImg').src='';
+}
+
+function refreshThumbs(secRef, qi){
+  const s=getState(secRef,qi);
+  const thumbsDiv=document.getElementById(`thumbs_${secRef}_${qi}`);
+  if(!thumbsDiv) return;
+  thumbsDiv.innerHTML='';
+  (s.photos||[]).forEach((src,pi)=>{
+    const wrap=document.createElement('div');
+    wrap.className='photo-thumb-wrap';
+    const img=document.createElement('img');
+    img.className='photo-thumb'; img.src=src; img.title=`Fotoğraf ${pi+1}`;
+    img.onclick=()=>openLightbox(src);
+    const del=document.createElement('button');
+    del.className='photo-del'; del.textContent='✕'; del.title='Sil';
+    del.onclick=e=>{ e.stopPropagation(); s.photos.splice(pi,1); refreshThumbs(secRef,qi); };
+    wrap.appendChild(img); wrap.appendChild(del);
+    thumbsDiv.appendChild(wrap);
+  });
+}
+
+function renderSections(){
+  const cont=document.getElementById('formSections');
+  cont.innerHTML='';
+  sections.forEach(sec=>{
+    const div=document.createElement('div');
+    div.className='section'; div.id='sec_'+sec.ref;
+    const hdr=document.createElement('div');
+    hdr.className='section-header';
+    hdr.innerHTML=`<h3>📁 ${L.section[lang]} ${sec.ref} — ${lang==='tr'?sec.tr:sec.en}</h3><div style="display:flex;align-items:center;gap:8px"><span class="sec-score" id="ss_${sec.ref}">—</span><span class="chevron">▾</span></div>`;
+    hdr.onclick=()=>div.classList.toggle('collapsed');
+    const body=document.createElement('div');
+    body.className='section-body';
+    sec.questions.forEach((q,qi)=>{
+      const s=getState(sec.ref,qi);
+      const row=document.createElement('div');
+      row.className='q-row'+(s.val==='fail'?' is-fail':'');
+      row.id=`row_${sec.ref}_${qi}`;
+      const num=document.createElement('div');
+      num.className='q-num'; num.textContent=qi+1;
+      const txt=document.createElement('div');
+      txt.className='q-text';
+      txt.innerHTML=`${lang==='tr'?q.tr:q.en}<div class="q-ref">${q.ref}</div>`;
+      const ctrl=document.createElement('div');
+      ctrl.className='q-controls';
+      ['pass','fail','na'].forEach(v=>{
+        const lbl_=document.createElement('label');
+        lbl_.className=`radio-btn rb-${v}${s.val===v?' selected':''}`;
+        lbl_.innerHTML=`<input type="radio" name="q_${sec.ref}_${qi}" value="${v}" ${s.val===v?'checked':''}>${lbl(v)}`;
+        lbl_.querySelector('input').addEventListener('change',()=>{
+          getState(sec.ref,qi).val=v;
+          ctrl.querySelectorAll('.radio-btn').forEach(l=>l.classList.toggle('selected',l.querySelector('input').value===v));
+          row.classList.toggle('is-fail',v==='fail');
+          updateScore();
+        });
+        ctrl.appendChild(lbl_);
+      });
+      const ta=document.createElement('textarea');
+      ta.className='q-comment'; ta.placeholder=lbl('comment'); ta.value=s.comment||'';
+      ta.addEventListener('input',()=>{ getState(sec.ref,qi).comment=ta.value; });
+      ctrl.appendChild(ta);
+
+      // Photo area
+      const photoArea=document.createElement('div');
+      photoArea.className='photo-area';
+      photoArea.id=`photos_${sec.ref}_${qi}`;
+
+      const uploadLbl=document.createElement('label');
+      uploadLbl.className='photo-upload-btn';
+      const fileInput=document.createElement('input');
+      fileInput.type='file'; fileInput.accept='image/*'; fileInput.multiple=true;
+      fileInput.addEventListener('change', e=>{
+        const files=Array.from(e.target.files);
+        files.forEach(file=>{
+          const reader=new FileReader();
+          reader.onload=ev=>{
+            const s2=getState(sec.ref,qi);
+            if(!s2.photos) s2.photos=[];
+            s2.photos.push(ev.target.result);
+            refreshThumbs(sec.ref,qi);
+          };
+          reader.readAsDataURL(file);
+        });
+        fileInput.value='';
+      });
+      uploadLbl.appendChild(fileInput);
+      uploadLbl.insertAdjacentHTML('beforeend', `<span data-phbtn="${sec.ref}_${qi}">${lbl('photo')}</span>`);
+      photoArea.appendChild(uploadLbl);
+
+      const thumbsDiv=document.createElement('div');
+      thumbsDiv.className='photo-thumbs'; thumbsDiv.id=`thumbs_${sec.ref}_${qi}`;
+      photoArea.appendChild(thumbsDiv);
+      ctrl.appendChild(photoArea);
+
+      // Render existing thumbs
+      refreshThumbs(sec.ref,qi);
+
+      row.appendChild(num); row.appendChild(txt); row.appendChild(ctrl);
+      body.appendChild(row);
+    });
+    div.appendChild(hdr); div.appendChild(body);
+    cont.appendChild(div);
+  });
+  updateScore();
+}
+
+function updateScore(){
+  let total=0,pass=0,fail=0,na=0;
+  sections.forEach(sec=>{
+    let sp=0,sf=0,sn=0;
+    sec.questions.forEach((q,qi)=>{
+      const v=getState(sec.ref,qi).val; if(!v)return; total++;
+      if(v==='pass'){pass++;sp++;} else if(v==='fail'){fail++;sf++;} else{na++;sn++;}
+    });
+    const el=document.getElementById('ss_'+sec.ref);
+    if(el) el.textContent=`✅${sp} ❌${sf} ➖${sn}`;
+  });
+  document.getElementById('totalQ').textContent=total;
+  document.getElementById('passQ').textContent=pass;
+  document.getElementById('failQ').textContent=fail;
+  document.getElementById('naQ').textContent=na;
+  const denom=total-na;
+  const pct=denom>0?Math.round(pass/denom*100):null;
+  const el=document.getElementById('scorePct');
+  if(pct!==null){el.textContent=pct+'%';el.style.color=pct>=80?'#16a34a':pct>=60?'#d97706':'#dc2626';}
+  else{el.textContent='—';el.style.color='var(--blue)';}
+}
+
+function setLang(l){
+  lang=l;
+  document.querySelectorAll('[data-tr]').forEach(el=>{ el.textContent=l==='tr'?el.dataset.tr:el.dataset.en; });
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector(`.lang-btn[onclick="setLang('${l}')"]`).classList.add('active');
+  renderSections();
+}
+
+function resetForm(){
+  if(!confirm(L.reset[lang]))return;
+  state={};
+  renderSections();
+}
+
+function generatePDF(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+
+  // ── Page geometry ──────────────────────────────────────────────
+  const PW=210, PH=297;
+  const ML=12, MR=12, MT=14, MB=18;   // margins
+  const CW=PW-ML-MR;                   // content width = 186 mm
+  const FOOTER_Y=PH-MB+4;             // footer baseline
+  const MAX_Y=PH-MB-4;                // last safe y before footer
+
+  // ── Layout columns (fixed, no overlap) ────────────────────────
+  // | #  | question text (wrap) | STATUS badge | ref  |
+  // col starts (from left margin):
+  const C_NUM=ML;          // 2 mm wide number
+  const C_TEXT=ML+6;       // question text
+  const TEXT_W=CW-6-30;    // wrap width for question text (leaves 30 mm right)
+  const C_BADGE=ML+CW-28;  // badge x  (24 mm wide)
+  const BADGE_W=24;
+  const C_REF=ML+CW-28;    // ref below badge (same x, smaller)
+
+  // ── Helpers ────────────────────────────────────────────────────
+  const LINE_H=3.8;         // per text line
+  const safe=v=>typeof v==='string'?v.replace(/[^\x00-\x7E]/g,c=>{
+    const m={'\u2019':"'",'–':'-','—':'-','\u00e9':'e','\u00fc':'u','\u00f6':'o','\u00e7':'c','\u015f':'s','\u011f':'g','\u0131':'i','\u00e4':'a','\u00f8':'o','\u00e5':'a'};
+    return m[c]||'';
+  }):String(v);
+
+  let y=MT;
+  let pageNum=1;
+
+  const addFooter=()=>{
+    const n=doc.internal.getNumberOfPages();
+    for(let p=1;p<=n;p++){
+      doc.setPage(p);
+      doc.setFillColor(0,48,135);
+      doc.rect(0,PH-MB,PW,MB,'F');
+      doc.setTextColor(255,255,255);
+      doc.setFontSize(7);doc.setFont('helvetica','normal');
+      doc.text(safe(lang==='tr'?'Otel Oz Degerlendirme Formu - EMEA':'Hotel Self-Evaluation Form - EMEA'),ML,PH-MB+5);
+      doc.text(safe(meta.hotel)+' | '+safe(meta.date),PW/2,PH-MB+5,{align:'center'});
+      doc.text(p+' / '+n,PW-MR,PH-MB+5,{align:'right'});
+    }
+  };
+
+  const newPage=()=>{
+    doc.addPage();
+    y=MT;
+    pageNum++;
+  };
+
+  // checkY: if remaining space < needed, start new page
+  const checkY=needed=>{
+    if(y+needed>MAX_Y) newPage();
+  };
+
+  // ── Meta (read before first page draw) ────────────────────────
+  const meta={
+    hotel: document.getElementById('hotelName').value||'-',
+    inspector: document.getElementById('inspector').value||'-',
+    position: document.getElementById('position').value||'-',
+    date: document.getElementById('inspDate').value||'-',
+    time: document.getElementById('inspTime').value||'-',
+    rooms: document.getElementById('roomCount').value||'-'
+  };
+
+  // ── Score summary ──────────────────────────────────────────────
+  let total=0,pass=0,fail=0,na=0;
+  sections.forEach(sec=>sec.questions.forEach((_q,qi)=>{
+    const v=getState(sec.ref,qi).val; if(!v)return; total++;
+    if(v==='pass')pass++; else if(v==='fail')fail++; else na++;
+  }));
+  const denom=total-na;
+  const pct=denom>0?Math.round(pass/denom*100)+'%':'-';
+
+  // ════════════════════════════════════════════════════════════════
+  // PAGE 1 — COVER HEADER
+  // ════════════════════════════════════════════════════════════════
+  doc.setFillColor(0,48,135);
+  doc.rect(0,0,PW,46,'F');
+  doc.setFillColor(0,122,138);
+  doc.rect(0,40,PW,6,'F');
+
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(18);doc.setFont('helvetica','bold');
+  doc.text(safe(lang==='tr'?'Otel Oz Degerlendirme Formu':'Hotel Self-Evaluation Form'),PW/2,18,{align:'center'});
+  doc.setFontSize(10);doc.setFont('helvetica','normal');
+  doc.text(safe(lang==='tr'?'EMEA Bolgesi - Kalite Guvence Denetimi':'EMEA Region - Quality Assurance Audit'),PW/2,28,{align:'center'});
+  doc.setTextColor(0,0,0);
+  y=54;
+
+  // ── Meta box ──────────────────────────────────────────────────
+  const META_H=32;
+  doc.setFillColor(232,244,248);
+  doc.roundedRect(ML,y,CW,META_H,2,2,'F');
+  doc.setDrawColor(200,220,235);
+  doc.roundedRect(ML,y,CW,META_H,2,2,'S');
+
+  const metaRows=[
+    [lang==='tr'?'Otel Adi':'Hotel Name',   meta.hotel,   lang==='tr'?'Tarih':'Date',        meta.date ],
+    [lang==='tr'?'Denetci':'Inspector',     meta.inspector,lang==='tr'?'Saat':'Time',         meta.time ],
+    [lang==='tr'?'Pozisyon':'Position',     meta.position, lang==='tr'?'Oda Sayisi':'Rooms',  meta.rooms],
+  ];
+  doc.setFontSize(8);
+  const halfX=ML+CW/2+3;
+  metaRows.forEach((r,i)=>{
+    const ry=y+7+i*8;
+    doc.setFont('helvetica','bold');  doc.setTextColor(0,48,135);
+    doc.text(safe(r[0])+':',ML+3,ry);
+    doc.setFont('helvetica','normal');doc.setTextColor(30,30,30);
+    doc.text(safe(String(r[1])),ML+34,ry);
+    doc.setFont('helvetica','bold');  doc.setTextColor(0,48,135);
+    doc.text(safe(r[2])+':',halfX,ry);
+    doc.setFont('helvetica','normal');doc.setTextColor(30,30,30);
+    doc.text(safe(String(r[3])),halfX+24,ry);
+  });
+  y+=META_H+5;
+
+  // ── Score bar ─────────────────────────────────────────────────
+  doc.setFillColor(0,122,138);
+  doc.roundedRect(ML,y,CW,11,2,2,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(8);doc.setFont('helvetica','bold');
+  const scoreStr=safe(
+    (lang==='tr'?'Toplam':'Total')+': '+total+
+    '    '+(lang==='tr'?'Uyumlu':'Pass')+': '+pass+
+    '    '+(lang==='tr'?'Uyumsuz':'Fail')+': '+fail+
+    '    N/A: '+na+
+    '    '+(lang==='tr'?'Uyum Orani':'Compliance')+': '+pct
+  );
+  doc.text(scoreStr,PW/2,y+7,{align:'center'});
+  doc.setTextColor(0,0,0);
+  y+=16;
+
+  // ════════════════════════════════════════════════════════════════
+  // SECTIONS
+  // ════════════════════════════════════════════════════════════════
+  sections.forEach(sec=>{
+    // ── Section header ──
+    checkY(12);
+    doc.setFillColor(0,48,135);
+    doc.rect(ML,y,CW,7,'F');
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(8.5);doc.setFont('helvetica','bold');
+    const secTitle=safe((lang==='tr'?'Bolum':'Section')+' '+sec.ref+' - '+(lang==='tr'?sec.tr:sec.en));
+    doc.text(secTitle,ML+3,y+5);
+    doc.setTextColor(0,0,0);
+    y+=9;
+
+    // ── Column header row ──
+    checkY(6);
+    doc.setFillColor(232,244,248);
+    doc.rect(ML,y,CW,5,'F');
+    doc.setFontSize(6.5);doc.setFont('helvetica','bold');doc.setTextColor(0,48,135);
+    doc.text('#',C_NUM+1,y+3.5);
+    doc.text(safe(lang==='tr'?'Kontrol Maddesi':'Checklist Item'),C_TEXT,y+3.5);
+    doc.text(safe(lang==='tr'?'DURUM':'STATUS'),C_BADGE+BADGE_W/2,y+3.5,{align:'center'});
+    doc.setTextColor(0,0,0);
+    y+=6;
+
+    // ── Question rows ──
+    sec.questions.forEach((q,qi)=>{
+      const s=getState(sec.ref,qi);
+      const v=s.val||null;
+      const qText=safe((lang==='tr'?q.tr:q.en));
+      const commentTxt=s.comment?safe('Yorum: '+s.comment):'';
+      const photos=s.photos||[];
+
+      // Pre-calculate wrapped lines
+      doc.setFontSize(7.5);doc.setFont('helvetica','normal');
+      const qLines=doc.splitTextToSize(qText, TEXT_W);
+      const cLines=commentTxt?doc.splitTextToSize(commentTxt, TEXT_W):[];
+      const allTextLines=[...qLines,...cLines];
+
+      const TEXT_BLOCK_H=Math.max(10, allTextLines.length*LINE_H+5);
+
+      // Photos: 5 per row, each 32x24 mm
+      const PH_W=32, PH_H=24, PH_GAP=2;
+      const PH_PER_ROW=Math.floor(CW/(PH_W+PH_GAP));
+      const photoRowCount=photos.length>0?Math.ceil(photos.length/PH_PER_ROW):0;
+      const PHOTO_BLOCK_H=photoRowCount>0?photoRowCount*(PH_H+PH_GAP)+3:0;
+
+      const ROW_H=TEXT_BLOCK_H+PHOTO_BLOCK_H;
+
+      // If this whole row doesn't fit, go to new page
+      // (but cap at half a page to avoid infinite loops on giant rows)
+      const safeROW_H=Math.min(ROW_H, MAX_Y-MT);
+      checkY(safeROW_H);
+
+      // Row background
+      if(v==='fail'){doc.setFillColor(255,238,238);}
+      else if(v==='pass'){doc.setFillColor(244,255,247);}
+      else if(v==='na'){doc.setFillColor(248,250,252);}
+      else{doc.setFillColor(255,255,255);}
+      doc.rect(ML,y,CW,ROW_H,'F');
+
+      // Left accent bar for fail
+      if(v==='fail'){
+        doc.setFillColor(239,68,68);
+        doc.rect(ML,y,2,ROW_H,'F');
+      }
+
+      // Row number
+      doc.setFontSize(7);doc.setFont('helvetica','bold');doc.setTextColor(150,163,180);
+      doc.text(String(qi+1),C_NUM+1,y+5.5);
+
+      // Question text
+      doc.setFontSize(7.5);doc.setFont('helvetica','normal');doc.setTextColor(30,40,50);
+      doc.text(qLines,C_TEXT,y+5);
+
+      // Comment lines (if any)
+      if(cLines.length){
+        const commentY=y+5+qLines.length*LINE_H;
+        doc.setFontSize(7);doc.setFont('helvetica','italic');doc.setTextColor(100,110,120);
+        doc.text(cLines,C_TEXT,commentY);
+      }
+
+      // Ref tag (tiny, below question, right side)
+      doc.setFontSize(5.5);doc.setFont('helvetica','normal');doc.setTextColor(170,180,195);
+      doc.text(safe(q.ref),C_BADGE,y+TEXT_BLOCK_H-2);
+
+      // STATUS badge (right column, vertically centered in text block)
+      const BADGE_H=7;
+      const badge_y=y+(TEXT_BLOCK_H-BADGE_H)/2;
+      let bgR=190,bgG=190,bgB=190, badgeTxt='-';
+      if(v==='pass'){bgR=22;bgG=163;bgB=74; badgeTxt=lang==='tr'?'UYUMLU':'PASS';}
+      else if(v==='fail'){bgR=220;bgG=38;bgB=38; badgeTxt=lang==='tr'?'UYUMSUZ':'FAIL';}
+      else if(v==='na'){bgR=148;bgG=163;bgB=184; badgeTxt='N/A';}
+      doc.setFillColor(bgR,bgG,bgB);
+      doc.roundedRect(C_BADGE,badge_y,BADGE_W,BADGE_H,1.5,1.5,'F');
+      doc.setTextColor(255,255,255);
+      doc.setFontSize(6.5);doc.setFont('helvetica','bold');
+      doc.text(safe(badgeTxt),C_BADGE+BADGE_W/2,badge_y+BADGE_H/2+1.2,{align:'center'});
+
+      // Photos block
+      if(photos.length>0){
+        let px=ML+2, py=y+TEXT_BLOCK_H+1;
+        photos.forEach((src,pi)=>{
+          if(pi>0 && pi%PH_PER_ROW===0){ px=ML+2; py+=PH_H+PH_GAP; }
+          // Check if photo would overflow page; if so skip to next page and reset coords
+          if(py+PH_H>MAX_Y){
+            doc.setDrawColor(220,228,236);doc.rect(ML,y,CW,ROW_H,'S');
+            newPage();
+            // draw continuation bg
+            if(v==='fail'){doc.setFillColor(255,238,238);}
+            else if(v==='pass'){doc.setFillColor(244,255,247);}
+            else{doc.setFillColor(248,250,252);}
+            // just place photos at top of new page
+            px=ML+2; py=y;
+          }
+          try{
+            // Detect format from data URL
+            const fmt=src.startsWith('data:image/png')?'PNG':'JPEG';
+            doc.addImage(src,fmt,px,py,PH_W,PH_H);
+            doc.setDrawColor(200,215,230);doc.setLineWidth(0.3);
+            doc.rect(px,py,PH_W,PH_H,'S');
+            // Photo number label
+            doc.setFillColor(0,0,0,80);
+            doc.rect(px,py+PH_H-4,PH_W,4,'F');
+            doc.setTextColor(255,255,255);doc.setFontSize(5);doc.setFont('helvetica','normal');
+            doc.text('Foto '+(pi+1),px+PH_W/2,py+PH_H-1,{align:'center'});
+          } catch(err){ /* skip broken image */ }
+          px+=PH_W+PH_GAP;
+        });
+      }
+
+      // Row border
+      doc.setDrawColor(220,228,236);doc.setLineWidth(0.3);
+      doc.rect(ML,y,CW,ROW_H,'S');
+      doc.setTextColor(0,0,0);
+      y+=ROW_H;
+    });
+    y+=4; // gap between sections
+  });
+
+  // ── Footer on all pages ────────────────────────────────────────
+  addFooter();
+
+  doc.save('Otel_Denetim_'+safe(meta.hotel).replace(/\s+/g,'_')+'_'+safe(meta.date)+'.pdf');
+}
+
+function sendMail(){
+  const hotel=document.getElementById('hotelName').value||'—';
+  const insp=document.getElementById('inspector').value||'—';
+  const date=document.getElementById('inspDate').value||'—';
+  let total=0,pass=0,fail=0,na=0;
+  sections.forEach(sec=>sec.questions.forEach((q,qi)=>{
+    const v=getState(sec.ref,qi).val; if(!v)return; total++;
+    if(v==='pass')pass++; else if(v==='fail')fail++; else na++;
+  }));
+  const pct=(total-na)>0?Math.round(pass/(total-na)*100)+'%':'—';
+  const subj=lang==='tr'?`Otel Öz Değerlendirme Raporu – ${hotel} – ${date}`:`Hotel Self-Evaluation Report – ${hotel} – ${date}`;
+  const body=lang==='tr'
+    ?`Merhaba,%0A%0A${hotel} için ${date} tarihli öz değerlendirme denetimi tamamlanmıştır.%0A%0ADenetçi: ${insp}%0ATarih: ${date}%0AToplam Soru: ${total}%0AUyumlu: ${pass}%0AUyumsuz: ${fail}%0AN/A: ${na}%0AUyum Oranı: ${pct}%0A%0ADetaylı rapor PDF olarak ekte yer almaktadır.%0A%0ASaygılarımla`
+    :`Hello,%0A%0AThe self-evaluation audit for ${hotel} on ${date} has been completed.%0A%0AInspector: ${insp}%0ADate: ${date}%0ATotal: ${total}%0APass: ${pass}%0AFail: ${fail}%0AN/A: ${na}%0ARate: ${pct}%0A%0ADetailed report is attached as PDF.%0A%0ABest regards`;
+  window.location.href=`mailto:?subject=${encodeURIComponent(subj)}&body=${body}`;
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  const now=new Date();
+  document.getElementById('inspDate').value=now.toISOString().split('T')[0];
+  document.getElementById('inspTime').value=now.toTimeString().slice(0,5);
+  renderSections();
+});
+</script>
+</body>
+</html>
